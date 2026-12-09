@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Schologamma & BUILD.exe — Logistics Engine</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen font-sans antialiased">
+  <header class="border-b border-zinc-800 px-6 py-4 flex flex-wrap items-center justify-between gap-4 bg-zinc-900/70">
+    <div>
+      <span class="text-xs uppercase tracking-widest text-indigo-400 font-semibold">JDCOEM CSE • Departmental Ops</span>
+      <h1 class="text-xl font-bold tracking-tight">Schologamma & BUILD.exe Logistics Engine</h1>
+    </div>
+    <div class="flex items-center gap-3">
+      <div class="bg-zinc-800 px-3 py-1.5 rounded-lg text-sm">
+        Total Allocated Budget: <span class="font-semibold text-emerald-400">₹{{ "{:,.0f}".format(total_budget) }}</span>
+      </div>
+      <a href="/?view=board" class="px-3 py-1.5 rounded-lg text-sm font-medium {{ 'bg-indigo-600 text-white' if view == 'board' else 'bg-zinc-800 text-zinc-300' }}">Kanban Board</a>
+      <a href="/?view=sheet" class="px-3 py-1.5 rounded-lg text-sm font-medium {{ 'bg-indigo-600 text-white' if view == 'sheet' else 'bg-zinc-800 text-zinc-300' }}">Spreadsheet View</a>
+      <a href="/export/csv" style="padding: 8px 14px; border-radius: 8px; background: #10b981; color: #fff; text-decoration: none; font-weight: 600;">
+       Export CSV
+      </a>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <section class="lg:col-span-2 space-y-6">
+      <form action="/tasks" method="post" class="bg-zinc-900 border border-zinc-800 p-4 rounded-xl grid grid-cols-1 md:grid-cols-6 gap-3">
+        <input name="title" required placeholder="New deliverable or logistics item..." class="md:col-span-2 bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-500" />
+        <select name="track" class="bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-2 text-sm">
+          <option value="Schologamma">Schologamma</option>
+          <option value="BUILD.exe">BUILD.exe</option>
+        </select>
+        <input name="owner" required placeholder="Owner" class="bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-sm" />
+        <input name="budget_inr" type="number" step="100" placeholder="Budget ₹" class="bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-sm" />
+        <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white font-medium rounded-lg px-4 py-2 text-sm transition">+ Add</button>
+      </form>
+
+      {% if view == 'board' %}
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        {% for col in ['Backlog', 'In Progress', 'Review', 'Done'] %}
+        <div class="bg-zinc-900/60 border border-zinc-800 rounded-xl p-3 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">{{ col }}</h2>
+            <span class="text-xs bg-zinc-800 px-2 py-0.5 rounded-full text-zinc-300">
+              {{ tasks | selectattr('status', 'equalto', col) | list | length }}
+            </span>
+          </div>
+          {% for t in tasks if t.status == col %}
+          <div class="bg-zinc-950 border border-zinc-800 p-3 rounded-lg space-y-2 shadow-sm">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 font-medium">{{ t.track }}</span>
+              <span class="text-emerald-400 font-mono">₹{{ "{:,.0f}".format(t.budget_inr) }}</span>
+            </div>
+            <p class="text-sm font-medium leading-snug">{{ t.title }}</p>
+            <div class="text-xs text-zinc-400 flex items-center justify-between pt-1 border-t border-zinc-900">
+              <span>{{ t.owner }}</span>
+              <form action="/tasks/{{ t.id }}/status" method="post">
+                <input type="hidden" name="view" value="board" />
+                <select name="status" onchange="this.form.submit()" class="bg-zinc-900 border border-zinc-700 rounded px-1.5 py-0.5 text-[11px]">
+                  {% for s in ['Backlog', 'In Progress', 'Review', 'Done'] %}
+                  <option value="{{ s }}" {{ 'selected' if s == t.status else '' }}>{{ s }}</option>
+                  {% endfor %}
+                </select>
+              </form>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="bg-zinc-900 border border-zinc-800 rounded-xl overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-zinc-950 text-zinc-400 text-xs uppercase border-b border-zinc-800">
+            <tr>
+              <th class="px-4 py-3">Deliverable</th>
+              <th class="px-4 py-3">Track</th>
+              <th class="px-4 py-3">Owner</th>
+              <th class="px-4 py-3">NAAC/NBA Tag</th>
+              <th class="px-4 py-3">Budget (₹)</th>
+              <th class="px-4 py-3">Status</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-zinc-800">
+            {% for t in tasks %}
+            <tr class="hover:bg-zinc-800/40">
+              <td class="px-4 py-3 font-medium">{{ t.title }}</td>
+              <td class="px-4 py-3"><span class="px-2 py-0.5 rounded text-xs bg-indigo-500/15 text-indigo-300">{{ t.track }}</span></td>
+              <td class="px-4 py-3 text-zinc-300">{{ t.owner }}</td>
+              <td class="px-4 py-3 text-xs text-zinc-400">{{ t.naac_tag }}</td>
+              <td class="px-4 py-3 font-mono text-emerald-400">₹{{ "{:,.0f}".format(t.budget_inr) }}</td>
+              <td class="px-4 py-3">
+                <form action="/tasks/{{ t.id }}/status" method="post">
+                  <input type="hidden" name="view" value="sheet" />
+                  <select name="status" onchange="this.form.submit()" class="bg-zinc-950 border border-zinc-700 rounded px-2 py-1 text-xs">
+                    {% for s in ['Backlog', 'In Progress', 'Review', 'Done'] %}
+                    <option value="{{ s }}" {{ 'selected' if s == t.status else '' }}>{{ s }}</option>
+                    {% endfor %}
+                  </select>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+    </section>
+
+    <aside class="bg-zinc-900 border border-zinc-800 rounded-xl p-4 space-y-4 h-fit">
+      <div>
+        <h2 class="text-sm font-semibold text-zinc-100">Circular & NAAC/NBA RAG Vault</h2>
+        <p class="text-xs text-zinc-400 mt-0.5">Upload departmental circulars, budget sheets, or NAAC manuals to query rules with citations.</p>
+      </div>
+
+      <form action="/docs/upload" method="post" enctype="multipart/form-data" class="flex gap-2">
+        <input type="file" name="file" accept=".pdf,.txt,.md,.csv" required class="text-xs text-zinc-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-zinc-800 file:text-zinc-200 hover:file:bg-zinc-700 w-full" />
+        <button type="submit" class="bg-zinc-800 hover:bg-zinc-700 px-3 py-1.5 rounded-lg text-xs font-medium">Upload</button>
+      </form>
+
+      {% if uploaded_docs %}
+      <div class="text-xs text-zinc-400 space-y-1">
+        <span class="font-semibold text-zinc-300">Indexed Files:</span>
+        <ul class="list-disc list-inside">
+          {% for doc in uploaded_docs %}
+          <li>{{ doc }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+
+      <form action="/rag/ask" method="post" class="space-y-2 pt-2 border-t border-zinc-800">
+        <textarea name="query" rows="3" required placeholder="e.g., What documents are required under NAAC Criterion 5 for Schologamma event reports?" class="w-full bg-zinc-950 border border-zinc-700 rounded-lg p-2.5 text-xs focus:outline-none focus:border-indigo-500">{{ rag_query or '' }}</textarea>
+        <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-2 rounded-lg text-xs transition">Ask Circular RAG</button>
+      </form>
+
+      {% if rag_answer %}
+      <div class="bg-zinc-950 border border-indigo-500/30 rounded-lg p-3 text-xs text-zinc-200 whitespace-pre-wrap leading-relaxed">{{ rag_answer }}</div>
+      {% endif %}
+    </aside>
+  </main>
+</body>
+</html>
